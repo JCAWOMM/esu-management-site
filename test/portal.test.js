@@ -131,3 +131,15 @@ test('public quote form saves the lead', async () => {
   assert.strictEqual(res.status, 302);
   assert.ok(one("SELECT * FROM quotes WHERE email = 'pat@example.com'"));
 });
+
+test('a user on a temporary password reaches the change-password page (no redirect loop)', async () => {
+  const { run } = require('../src/db');
+  const pw = require('../src/auth').hashPassword('temp-password-1');
+  run("INSERT INTO users (client_id, name, email, role, password_hash, must_change_password) VALUES (NULL, 'Temp Admin', 'temp@esu.test', 'admin', ?, 1)", pw);
+  const s = await login('temp@esu.test', 'temp-password-1');
+  const account = await fetch(base + '/portal/account?first=1', { redirect: 'manual', headers: { cookie: s.cookie } });
+  assert.strictEqual(account.status, 200);
+  const adminPage = await fetch(base + '/admin', { redirect: 'manual', headers: { cookie: s.cookie } });
+  assert.strictEqual(adminPage.status, 302);
+  assert.strictEqual(adminPage.headers.get('location'), '/portal/account?first=1');
+});

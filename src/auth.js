@@ -65,7 +65,11 @@ function loadUser(req, res, next) {
 
 function requireLogin(req, res, next) {
   if (!req.user) return res.redirect('/login?next=' + encodeURIComponent(req.originalUrl));
-  if (req.user.must_change_password && !req.path.startsWith('/account')) return res.redirect('/portal/account?first=1');
+  // Users on a temporary password may only reach the change-password page.
+  // Compare the full path: req.path is just "/portal/account" here, so the old
+  // startsWith('/account') check never matched and sent them into a redirect loop.
+  const fullPath = req.originalUrl.split('?')[0];
+  if (req.user.must_change_password && fullPath !== '/portal/account') return res.redirect('/portal/account?first=1');
   next();
 }
 function requireClient(req, res, next) {
